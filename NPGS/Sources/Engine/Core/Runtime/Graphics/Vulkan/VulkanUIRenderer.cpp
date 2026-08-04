@@ -155,6 +155,14 @@ bool FVulkanUIRenderer::Initialize(GLFWwindow* window)
     init_info.ImageCount = _context->GetSwapchainImageCount();
     init_info.MSAASamples = VK_SAMPLE_COUNT_1_BIT;
     init_info.Allocator = nullptr;
+    init_info.UseDynamicRendering = true;
+
+    _uiColorAttachmentFormat = static_cast<VkFormat>(_context->GetSwapchainCreateInfo().imageFormat);
+    _uiPipelineRenderingCreateInfo = {};
+    _uiPipelineRenderingCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO_KHR;
+    _uiPipelineRenderingCreateInfo.colorAttachmentCount = 1;
+    _uiPipelineRenderingCreateInfo.pColorAttachmentFormats = &_uiColorAttachmentFormat;
+    init_info.PipelineRenderingCreateInfo = _uiPipelineRenderingCreateInfo;
 
     init_info.CheckVkResultFn = [](VkResult err)
     {

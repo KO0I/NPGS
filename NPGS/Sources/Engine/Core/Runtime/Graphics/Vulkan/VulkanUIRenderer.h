@@ -35,6 +35,8 @@ private:
 private:
     bool _initialized = false;
     vk::DescriptorPool _descriptorPool;
+    VkFormat _uiColorAttachmentFormat = VK_FORMAT_UNDEFINED;
+    VkPipelineRenderingCreateInfoKHR _uiPipelineRenderingCreateInfo = {};
     FVulkanContext* _context = nullptr;
 };
 

@@ -76,6 +76,7 @@ private:
     GLFWwindow*                               _Window = nullptr;
     bool                                      _bEnableVSync;
     bool                                      _bEnableFullscreen;
+    bool                                      _bInitialized = false;
 
     std::unique_ptr<Runtime::Graphics::FVulkanUIRenderer> _uiRenderer;
     std::unique_ptr<Npgs::System::UI::ScreenManager> m_screen_manager;

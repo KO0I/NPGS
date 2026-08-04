@@ -15,12 +15,19 @@
     "boost-multiprecision",
     "fast-cpp-csv-parser",
     "freetype",
-    "glfw3",
+    {
+      "name": "glfw3",
+      "features": [
+        "wayland"
+      ]
+    },
     "gli",
     "glm",
     "magic-enum",
     "spdlog",
+    "spirv-cross",
     "stb",
+    "vulkan-memory-allocator",
     "nlohmann-json"
   ],
   "builtin-baseline": "782419385291ae2db643c928314efe626853c702"

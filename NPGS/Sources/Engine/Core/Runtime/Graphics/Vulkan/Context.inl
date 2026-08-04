@@ -181,9 +181,9 @@ FVulkanContext::SubmitCommandBufferToPresent(const FVulkanCommandBuffer& Buffer,
                                              const FVulkanSemaphore*     SignalSemaphore,
                                              const FVulkanFence*         Fence) const
 {
-    SubmitCommandBufferToPresent(*Buffer, WaitSemaphore ? **WaitSemaphore : vk::Semaphore(),
-                                 SignalSemaphore ? **SignalSemaphore : vk::Semaphore(),
-                                 Fence ? **Fence : vk::Fence());
+    return SubmitCommandBufferToPresent(*Buffer, WaitSemaphore ? **WaitSemaphore : vk::Semaphore(),
+                                        SignalSemaphore ? **SignalSemaphore : vk::Semaphore(),
+                                        Fence ? **Fence : vk::Fence());
 }
 
 NPGS_INLINE vk::Result

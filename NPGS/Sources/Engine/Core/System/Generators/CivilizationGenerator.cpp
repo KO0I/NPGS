@@ -3,6 +3,7 @@
 #include <cmath>
 #include <print>
 #include <utility>
+#include <vector>
 
 #include "Engine/Core/Math/NumericConstants.h"
 #include "Engine/Core/Types/Properties/Intelli/Civilization.h"
@@ -13,9 +14,20 @@ _NPGS_BEGIN
 _SYSTEM_BEGIN
 _GENERATOR_BEGIN
 
+namespace
+{
+    std::mt19937 MakeRandomEngine(const std::seed_seq& SeedSequence)
+    {
+        std::vector<std::uint32_t> Seeds(SeedSequence.size());
+        SeedSequence.param(Seeds.begin());
+        std::seed_seq MutableSeedSequence(Seeds.begin(), Seeds.end());
+        return std::mt19937(MutableSeedSequence);
+    }
+}
+
 FCivilizationGenerator::FCivilizationGenerator(const FCivilizationGenerationInfo& GenerationInfo)
     :
-    _RandomEngine(*GenerationInfo.SeedSequence),
+    _RandomEngine(MakeRandomEngine(*GenerationInfo.SeedSequence)),
     _CommonGenerator(0.0f, 1.0f),
     _AsiFiltedProbability(static_cast<double>(GenerationInfo.bEnableAsiFilter) * 0.2),
     _DestroyedByDisasterProbability(GenerationInfo.DestroyedByDisasterProbability),

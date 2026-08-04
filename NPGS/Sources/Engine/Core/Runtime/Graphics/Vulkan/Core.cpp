@@ -603,7 +603,23 @@ vk::Result FVulkanCore::RecreateSwapchain()
     {
         return vk::Result::eSuboptimalKHR;
     }
-    _SwapchainCreateInfo.setImageExtent(SurfaceCapabilities.currentExtent);
+
+    vk::Extent2D SwapchainExtent;
+    if (SurfaceCapabilities.currentExtent.width == std::numeric_limits<std::uint32_t>::max())
+    {
+        const vk::Extent2D RequestedExtent = _SwapchainCreateInfo.imageExtent;
+        SwapchainExtent = vk::Extent2D
+        {
+            std::clamp(RequestedExtent.width,  SurfaceCapabilities.minImageExtent.width,  SurfaceCapabilities.maxImageExtent.width),
+            std::clamp(RequestedExtent.height, SurfaceCapabilities.minImageExtent.height, SurfaceCapabilities.maxImageExtent.height)
+        };
+    }
+    else
+    {
+        SwapchainExtent = SurfaceCapabilities.currentExtent;
+    }
+    _SwapchainExtent = SwapchainExtent;
+    _SwapchainCreateInfo.setImageExtent(SwapchainExtent);
 
     if (_SwapchainCreateInfo.oldSwapchain)
     {
@@ -669,26 +685,19 @@ vk::Result FVulkanCore::SwapImage(vk::Semaphore Semaphore)
         _SwapchainCreateInfo.setOldSwapchain(vk::SwapchainKHR());
     }
 
-    vk::Result Result;
-    while ((Result = _Device.acquireNextImageKHR(_Swapchain, std::numeric_limits<std::uint64_t>::max(),
-                                                 Semaphore, vk::Fence(), &_CurrentImageIndex)) != vk::Result::eSuccess)
+    vk::Result Result = _Device.acquireNextImageKHR(_Swapchain, std::numeric_limits<std::uint64_t>::max(),
+                                                    Semaphore, vk::Fence(), &_CurrentImageIndex);
+    switch (Result)
     {
-        switch (Result)
-        {
-        case vk::Result::eSuboptimalKHR:
-        case vk::Result::eErrorOutOfDateKHR:
-            if ((Result = RecreateSwapchain()) != vk::Result::eSuccess)
-            {
-                return Result;
-            }
-            break;
-        default:
-            NpgsCoreError("Failed to acquire next image: {}.", vk::to_string(Result));
-            return Result;
-        }
+    case vk::Result::eSuccess:
+    case vk::Result::eSuboptimalKHR:
+        return vk::Result::eSuccess;
+    case vk::Result::eErrorOutOfDateKHR:
+        return RecreateSwapchain();
+    default:
+        NpgsCoreError("Failed to acquire next image: {}.", vk::to_string(Result));
+        return Result;
     }
-
-    return vk::Result::eSuccess;
 }
 
 vk::Result FVulkanCore::PresentImage(const vk::PresentInfoKHR& PresentInfo)
@@ -699,9 +708,8 @@ vk::Result FVulkanCore::PresentImage(const vk::PresentInfoKHR& PresentInfo)
         switch (Result)
         {
         case vk::Result::eSuccess:
-            return Result;
         case vk::Result::eSuboptimalKHR:
-            return RecreateSwapchain();
+            return Result;
         default:
             NpgsCoreError("Failed to present image: {}.", vk::to_string(Result));
             return Result;
@@ -737,6 +745,11 @@ vk::Result FVulkanCore::PresentImage(vk::Semaphore Semaphore)
 
 vk::Result FVulkanCore::WaitIdle() const
 {
+    if (!_Device)
+    {
+        return vk::Result::eSuccess;
+    }
+
     try
     {
         _Device.waitIdle();

@@ -36,6 +36,14 @@ CalculatePlanetMass(kSolarMass * CoreMassesSol[Index],                \
 // --------------
 namespace
 {
+    std::mt19937 MakeRandomEngine(const std::seed_seq& SeedSequence)
+    {
+        std::vector<std::uint32_t> Seeds(SeedSequence.size());
+        SeedSequence.param(Seeds.begin());
+        std::seed_seq MutableSeedSequence(Seeds.begin(), Seeds.end());
+        return std::mt19937(MutableSeedSequence);
+    }
+
     float CalculatePrevMainSequenceLuminosity(float StarInitialMassSol)
     {
         float CommonCoefficient = (std::pow(10.0f, 2.0f - StarInitialMassSol) + 1.0f) * static_cast<float>(kSolarLuminosity);
@@ -83,7 +91,7 @@ namespace
 // --------------------------------
 FOrbitalGenerator::FOrbitalGenerator(const FOrbitalGenerationInfo& GenerationInfo)
     :
-    _RandomEngine(*GenerationInfo.SeedSequence),
+    _RandomEngine(MakeRandomEngine(*GenerationInfo.SeedSequence)),
     _RingsProbabilities{ Util::TBernoulliDistribution<>(0.5), Util::TBernoulliDistribution<>(0.2) },
     _BinaryPeriodDistribution(GenerationInfo.BinaryPeriodMean, GenerationInfo.BinaryPeriodSigma),
     _CommonGenerator(0.0f, 1.0f),

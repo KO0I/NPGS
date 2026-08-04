@@ -13,7 +13,7 @@ _GRAPHICS_BEGIN
 namespace
 {
     vk::SubmitInfo CreateSubmitInfo(const vk::CommandBuffer& CommandBuffer, const vk::Semaphore& WaitSemaphore,
-                                    const vk::Semaphore& SignalSemaphore, vk::PipelineStageFlags Flags)
+                                    const vk::Semaphore& SignalSemaphore, const vk::PipelineStageFlags& Flags)
     {
         vk::SubmitInfo SubmitInfo;
         SubmitInfo.setCommandBuffers(CommandBuffer);
@@ -80,7 +80,10 @@ FVulkanContext::FVulkanContext()
 
 FVulkanContext::~FVulkanContext()
 {
-    WaitIdle();
+    if (_VulkanCore->GetDevice())
+    {
+        WaitIdle();
+    }
     RemoveRegisteredCallbacks();
 }
 

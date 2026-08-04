@@ -10,23 +10,21 @@
 
 // #define MSVC_ATTRIBUTE_FORCE_INLINE
 
-#ifdef _WIN64
-#   ifdef _MSVC_LANG
-#       ifdef RELEASE_FORCE_INLINE
-#           define NPGS_INLINE __forceinline
-#       else
-#           ifdef MSVC_ATTRIBUTE_FORCE_INLINE
-#               define NPGS_INLINE [[msvc::forceinline]] inline
-#           else
-#               define NPGS_INLINE inline
-#           endif // MSVC_ATTRIBUTE_FORCE_INLINE
-#       endif // RELEASE_FORCE_INLINE
+#if defined(_WIN64) && defined(_MSC_VER)
+#   ifdef RELEASE_FORCE_INLINE
+#       define NPGS_INLINE __forceinline
 #   else
-#       error NPGS can only build on Visual Studio with MSVC
-#   endif // _MSVC_LANG
+#       ifdef MSVC_ATTRIBUTE_FORCE_INLINE
+#           define NPGS_INLINE [[msvc::forceinline]] inline
+#       else
+#           define NPGS_INLINE inline
+#       endif // MSVC_ATTRIBUTE_FORCE_INLINE
+#   endif // RELEASE_FORCE_INLINE
+#elif defined(__x86_64__) || defined(__aarch64__) || defined(_M_X64) || defined(_M_ARM64)
+#   define NPGS_INLINE inline
 #else
-#   error NPGS only support 64-bit Windows
-#endif // _WIN64
+#   error NPGS requires a 64-bit target
+#endif
 
 // Basic namespace defines
 // -----------------------

@@ -1,9 +1,6 @@
 #pragma once
 
-#define GLM_FORCE_ALIGNED_GENTYPES
-
 #include <glm/glm.hpp>
-#include <glm/gtc/type_aligned.hpp>
 
 
 // Vertex structs
@@ -40,7 +37,7 @@ struct FQuadOnlyVertex
 // ----------------------
 struct FGameArgs
 {
-    glm::aligned_vec2 Resolution;
+    alignas(16) glm::vec2 Resolution;
     float FovRadians;
     float Time;
     float GameTime;
@@ -111,9 +108,9 @@ struct FBlackHoleArgs
 
 struct FMatrices
 {
-    glm::aligned_mat4x4 View{ glm::mat4x4(1.0f) };
-    glm::aligned_mat4x4 Projection{ glm::mat4x4(1.0f) };
-    glm::aligned_mat4x4 LightSpaceMatrix{ glm::mat4x4(1.0f) };
+    alignas(16) glm::mat4x4 View{ glm::mat4x4(1.0f) };
+    alignas(16) glm::mat4x4 Projection{ glm::mat4x4(1.0f) };
+    alignas(16) glm::mat4x4 LightSpaceMatrix{ glm::mat4x4(1.0f) };
 } ;
 
 struct FMaterial
@@ -123,17 +120,17 @@ struct FMaterial
 
 struct FLight
 {
-    glm::aligned_vec3 Position;
-    glm::aligned_vec3 Ambient;
-    glm::aligned_vec3 Diffuse;
-    glm::aligned_vec3 Specular;
+    alignas(16) glm::vec3 Position;
+    alignas(16) glm::vec3 Ambient;
+    alignas(16) glm::vec3 Diffuse;
+    alignas(16) glm::vec3 Specular;
 };
 
 struct FLightMaterial
 {
     FMaterial         Material;
     FLight            Light;
-    glm::aligned_vec3 ViewPos;
+    alignas(16) glm::vec3 ViewPos;
 } ;
 extern FGameArgs GameArgs;
 extern FBlackHoleArgs BlackHoleArgs;

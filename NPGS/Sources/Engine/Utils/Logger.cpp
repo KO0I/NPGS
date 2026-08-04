@@ -23,13 +23,21 @@ void FLogger::Initialize()
     auto ConsoleSink = dynamic_cast<spdlog::sinks::stdout_color_sink_mt*>(_kCoreLogger->sinks()[0].get());
     if (ConsoleSink)
     {
+#if defined(_WIN32)
         ConsoleSink->set_color(spdlog::level::trace, FOREGROUND_BLUE | FOREGROUND_INTENSITY);
+#else
+        ConsoleSink->set_color(spdlog::level::trace, ConsoleSink->blue);
+#endif
     }
 
     ConsoleSink = dynamic_cast<spdlog::sinks::stdout_color_sink_mt*>(_kClientLogger->sinks()[0].get());
     if (ConsoleSink)
     {
+#if defined(_WIN32)
         ConsoleSink->set_color(spdlog::level::trace, FOREGROUND_BLUE | FOREGROUND_INTENSITY);
+#else
+        ConsoleSink->set_color(spdlog::level::trace, ConsoleSink->blue);
+#endif
     }
 #elif defined(NPGS_ENABLE_FILE_LOGGER)
     _kCoreLogger   = spdlog::basic_logger_mt("NPGS", "NpgsCore.log", true);

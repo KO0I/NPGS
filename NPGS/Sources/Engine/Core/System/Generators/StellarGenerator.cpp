@@ -11,6 +11,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include <glm/glm.hpp>
 
@@ -52,6 +53,14 @@ _GENERATOR_BEGIN
 // --------------
 namespace
 {
+    std::mt19937 MakeRandomEngine(const std::seed_seq& SeedSequence)
+    {
+        std::vector<std::uint32_t> Seeds(SeedSequence.size());
+        SeedSequence.param(Seeds.begin());
+        std::seed_seq MutableSeedSequence(Seeds.begin(), Seeds.end());
+        return std::mt19937(MutableSeedSequence);
+    }
+
     float DefaultAgePdf(const glm::vec3&, float Age, float UniverseAge)
     {
         float Probability = 0.0f;
@@ -104,7 +113,7 @@ namespace
 // ---------------------------------
 FStellarGenerator::FStellarGenerator(const FStellarGenerationInfo& GenerationInfo)
     :
-    _RandomEngine(*GenerationInfo.SeedSequence),
+    _RandomEngine(MakeRandomEngine(*GenerationInfo.SeedSequence)),
     _MagneticGenerators
     {
         Util::TUniformRealDistribution<>(std::log10(500.0f), std::log10(3000.0f)),

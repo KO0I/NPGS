@@ -186,9 +186,17 @@ std::vector<vk::PipelineShaderStageCreateInfo> FShader::CreateShaderStageCreateI
 std::vector<vk::DescriptorSetLayout> FShader::GetDescriptorSetLayouts() const
 {
     std::vector<vk::DescriptorSetLayout> NativeTypeLayouts;
+    std::vector<std::uint32_t> Sets;
+    Sets.reserve(_DescriptorSetLayoutsMap.size());
     for (const auto& [Set, Layout] : _DescriptorSetLayoutsMap)
     {
-        NativeTypeLayouts.push_back(*Layout);
+        Sets.push_back(Set);
+    }
+    std::ranges::sort(Sets);
+
+    for (std::uint32_t Set : Sets)
+    {
+        NativeTypeLayouts.push_back(*_DescriptorSetLayoutsMap.at(Set));
     }
 
     return NativeTypeLayouts;
@@ -338,6 +346,8 @@ void FShader::ReflectShader(const FShaderInfo& ShaderInfo, const FResourceInfo& 
             .setDescriptorType(bIsDynamic ? vk::DescriptorType::eStorageBufferDynamic : vk::DescriptorType::eStorageBuffer)
             .setDescriptorCount(ArraySize)
             .setStageFlags(ShaderInfo.Stage);
+
+        _ReflectionInfo.DescriptorSetBindings[Set].push_back(LayoutBinding);
     }
 
     for (const auto& CombinedSampler : Resources->sampled_images)
@@ -514,6 +524,7 @@ void FShader::CreateDescriptors()
     {
         for (const auto& Binding : Bindings)
         {
+            const std::uint32_t DescriptorCount = Binding.descriptorCount * Config::Graphics::kMaxFrameInFlight;
             auto it = std::find_if(PoolSizes.begin(), PoolSizes.end(), [&Binding](const vk::DescriptorPoolSize& Size) -> bool
             {
                 return Size.type == Binding.descriptorType;
@@ -521,11 +532,11 @@ void FShader::CreateDescriptors()
 
             if (it != PoolSizes.end())
             {
-                it->descriptorCount += Config::Graphics::kMaxFrameInFlight;
+                it->descriptorCount += DescriptorCount;
             }
             else
             {
-                PoolSizes.emplace_back(Binding.descriptorType, Config::Graphics::kMaxFrameInFlight);
+                PoolSizes.emplace_back(Binding.descriptorType, DescriptorCount);
             }
         }
     }
@@ -547,6 +558,44 @@ void FShader::CreateDescriptors()
     }
 }
 
+bool FShader::HasDescriptorBinding(std::uint32_t Set, std::uint32_t Binding, vk::DescriptorType Type,
+                                   std::uint32_t DescriptorCount) const
+{
+    auto SetIt = _ReflectionInfo.DescriptorSetBindings.find(Set);
+    if (SetIt == _ReflectionInfo.DescriptorSetBindings.end())
+    {
+        NpgsCoreWarn("Skipping descriptor write for inactive set {}, binding {}.", Set, Binding);
+        return false;
+    }
+
+    auto BindingIt = std::find_if(SetIt->second.begin(), SetIt->second.end(),
+        [Binding](const vk::DescriptorSetLayoutBinding& LayoutBinding)
+        {
+            return LayoutBinding.binding == Binding;
+        });
+
+    if (BindingIt == SetIt->second.end())
+    {
+        NpgsCoreWarn("Skipping descriptor write for inactive set {}, binding {}.", Set, Binding);
+        return false;
+    }
+
+    if (BindingIt->descriptorType != Type)
+    {
+        NpgsCoreWarn("Skipping descriptor write for set {}, binding {} with mismatched descriptor type.", Set, Binding);
+        return false;
+    }
+
+    if (BindingIt->descriptorCount < DescriptorCount)
+    {
+        NpgsCoreWarn("Skipping descriptor write for set {}, binding {} with descriptor count {} exceeding layout count {}.",
+                     Set, Binding, DescriptorCount, BindingIt->descriptorCount);
+        return false;
+    }
+
+    return true;
+}
+
 void FShader::UpdateDescriptorSets(std::uint32_t FrameIndex)
 {
     if ((_DescriptorSetsUpdateMask & (1u << FrameIndex)) == 0)
@@ -556,8 +605,17 @@ void FShader::UpdateDescriptorSets(std::uint32_t FrameIndex)
 
     _DescriptorSets[FrameIndex].clear();
 
+    std::vector<std::uint32_t> Sets;
+    Sets.reserve(_DescriptorSetsMap.size());
     for (const auto& [Set, DescriptorSets] : _DescriptorSetsMap)
     {
+        Sets.push_back(Set);
+    }
+    std::ranges::sort(Sets);
+
+    for (std::uint32_t Set : Sets)
+    {
+        const auto& DescriptorSets = _DescriptorSetsMap.at(Set);
         if (FrameIndex < DescriptorSets.size())
         {
             _DescriptorSets[FrameIndex].push_back(*DescriptorSets[FrameIndex]);

@@ -102,6 +102,8 @@ private:
     FShaderInfo LoadShader(const std::string& Filename);
     void ReflectShader(const FShaderInfo& ShaderInfo, const FResourceInfo& ResourceInfo);
     void CreateDescriptors();
+    bool HasDescriptorBinding(std::uint32_t Set, std::uint32_t Binding, vk::DescriptorType Type,
+                              std::uint32_t DescriptorCount) const;
     void UpdateDescriptorSets(std::uint32_t FrameIndex);
     void MarkAllFramesForUpdate();
 

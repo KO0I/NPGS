@@ -8,7 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include <vma/vk_mem_alloc.h>
+#include <vk_mem_alloc.h>
 #include <vulkan/vulkan_format_traits.hpp>
 #include <vulkan/vulkan_handles.hpp>
 
@@ -805,7 +805,12 @@ public:
     FVulkanImage(const VmaAllocationCreateInfo& AllocationCreateInfo, const vk::ImageCreateInfo& CreateInfo);
     FVulkanImage(VmaAllocator Allocator, const VmaAllocationCreateInfo& AllocationCreateInfo, const vk::ImageCreateInfo& CreateInfo);
 
+    FVulkanImage(const FVulkanImage&) = delete;
+    FVulkanImage(FVulkanImage&& Other) noexcept;
     ~FVulkanImage() override;
+
+    FVulkanImage& operator=(const FVulkanImage&) = delete;
+    FVulkanImage& operator=(FVulkanImage&& Other) noexcept;
 
     VmaAllocator GetAllocator() const;
     VmaAllocation GetAllocation() const;
@@ -819,10 +824,10 @@ private:
     vk::Result CreateImage(const VmaAllocationCreateInfo& AllocationCreateInfo, const vk::ImageCreateInfo& CreateInfo);
 
 private:
-    const vk::PhysicalDeviceMemoryProperties* _PhysicalDeviceMemoryProperties;
-    VmaAllocator                              _Allocator;
-    VmaAllocation                             _Allocation;
-    VmaAllocationInfo                         _AllocationInfo;
+    const vk::PhysicalDeviceMemoryProperties* _PhysicalDeviceMemoryProperties{ nullptr };
+    VmaAllocator                              _Allocator{ nullptr };
+    VmaAllocation                             _Allocation{ nullptr };
+    VmaAllocationInfo                         _AllocationInfo{};
 };
 
 // Wrapper for vk::ImageView

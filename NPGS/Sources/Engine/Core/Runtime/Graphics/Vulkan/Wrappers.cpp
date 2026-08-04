@@ -1437,6 +1437,16 @@ FVulkanImage::FVulkanImage(VmaAllocator Allocator, const VmaAllocationCreateInfo
     _Status      = CreateImage(AllocationCreateInfo, CreateInfo);
 }
 
+FVulkanImage::FVulkanImage(FVulkanImage&& Other) noexcept
+    :
+    Base(std::move(Other)),
+    _PhysicalDeviceMemoryProperties(std::exchange(Other._PhysicalDeviceMemoryProperties, nullptr)),
+    _Allocator(std::exchange(Other._Allocator, nullptr)),
+    _Allocation(std::exchange(Other._Allocation, nullptr)),
+    _AllocationInfo(std::exchange(Other._AllocationInfo, {}))
+{
+}
+
 FVulkanImage::~FVulkanImage()
 {
     if (_Allocator != nullptr && _Allocation != nullptr)
@@ -1445,6 +1455,27 @@ FVulkanImage::~FVulkanImage()
         _Handle = vk::Image();
         NpgsCoreTrace(_ReleaseInfo);
     }
+}
+
+FVulkanImage& FVulkanImage::operator=(FVulkanImage&& Other) noexcept
+{
+    if (this != &Other)
+    {
+        if (_Allocator != nullptr && _Allocation != nullptr)
+        {
+            vmaDestroyImage(_Allocator, _Handle, _Allocation);
+            _Handle = vk::Image();
+        }
+
+        Base::operator=(std::move(Other));
+
+        _PhysicalDeviceMemoryProperties = std::exchange(Other._PhysicalDeviceMemoryProperties, nullptr);
+        _Allocator                      = std::exchange(Other._Allocator, nullptr);
+        _Allocation                     = std::exchange(Other._Allocation, nullptr);
+        _AllocationInfo                 = std::exchange(Other._AllocationInfo, {});
+    }
+
+    return *this;
 }
 
 vk::MemoryAllocateInfo FVulkanImage::CreateMemoryAllocateInfo(vk::MemoryPropertyFlags Flags) const

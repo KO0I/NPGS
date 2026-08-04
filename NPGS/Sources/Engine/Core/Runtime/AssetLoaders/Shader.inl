@@ -15,6 +15,11 @@ inline void FShader::WriteSharedDescriptors(std::uint32_t Set, std::uint32_t Bin
         return;
     }
 
+    if (!HasDescriptorBinding(Set, Binding, Type, static_cast<std::uint32_t>(DescriptorInfos.size())))
+    {
+        return;
+    }
+
     for (const auto& DescriptorSet : SetIt->second)
     {
         DescriptorSet.Write(DescriptorInfos, Type, Binding);
@@ -35,6 +40,11 @@ inline void FShader::WriteDynamicDescriptors(std::uint32_t Set, std::uint32_t Bi
     }
 
     const auto& DescriptorSet = SetIt->second[FrameIndex];
+    if (!HasDescriptorBinding(Set, Binding, Type, static_cast<std::uint32_t>(DescriptorInfos.size())))
+    {
+        return;
+    }
+
     DescriptorSet.Write(DescriptorInfos, Type, Binding);
 
     MarkAllFramesForUpdate();

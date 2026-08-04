@@ -2,6 +2,8 @@
 
 import subprocess
 import time
+import os
+import shutil
 from pathlib import Path
 from datetime import datetime
 import json
@@ -82,7 +84,7 @@ SHADER_TYPES = {
 # 配置
 SOURCE_DIR = Path(__file__).parent.parent.parent / 'Sources' / 'Engine' / 'Shaders'
 TARGET_DIR = SOURCE_DIR.parent.parent.parent / 'Assets' / 'Shaders'
-GLSLC_PATH = 'glslc.exe'
+GLSLC_PATH = os.environ.get('GLSLC') or shutil.which('glslc') or 'glslc.exe'
 
 def parse_includes(shader_file: Path, included_files: set = None) -> set:
     """解析着色器文件中的所有 #include 指令"""

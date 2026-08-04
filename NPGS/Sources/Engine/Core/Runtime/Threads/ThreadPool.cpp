@@ -2,7 +2,13 @@
 
 #include <cstdint>
 #include <cstdlib>
+
+#ifdef _WIN32
 #include <Windows.h>
+#elif defined(__linux__)
+#include <pthread.h>
+#include <sched.h>
+#endif
 
 _NPGS_BEGIN
 _RUNTIME_BEGIN
@@ -12,6 +18,7 @@ namespace
 {
     int GetPhysicalCoreCount()
     {
+#ifdef _WIN32
         DWORD Length = 0;
         GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &Length);
         std::vector<std::uint8_t> Buffer(Length);
@@ -32,6 +39,10 @@ namespace
         }
 
         return CoreCount;
+#else
+        const unsigned int CoreCount = std::thread::hardware_concurrency();
+        return CoreCount == 0 ? 1 : static_cast<int>(CoreCount);
+#endif
     }
 }
 
@@ -99,10 +110,20 @@ FThreadPool* FThreadPool::GetInstance()
 
 void FThreadPool::SetThreadAffinity(std::thread& Thread, std::size_t CoreId) const
 {
+#ifdef _WIN32
     HANDLE Handle = Thread.native_handle();
     DWORD_PTR Mask = 0;
     Mask = static_cast<DWORD_PTR>(Bit(CoreId * 2) + _kHyperThreadIndex);
     SetThreadAffinityMask(Handle, Mask);
+#elif defined(__linux__)
+    cpu_set_t CpuSet;
+    CPU_ZERO(&CpuSet);
+    CPU_SET(CoreId % static_cast<std::size_t>(_kMaxThreadCount), &CpuSet);
+    pthread_setaffinity_np(Thread.native_handle(), sizeof(CpuSet), &CpuSet);
+#else
+    (void)Thread;
+    (void)CoreId;
+#endif
 }
 
 _THREAD_END

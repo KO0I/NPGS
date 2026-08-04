@@ -10,19 +10,23 @@
 
 #define GLFW_INCLUDE_VULKAN
 #define NOMINMAX
+#ifdef _WIN32
 #define VK_USE_PLATFORM_WIN32_KHR
+#endif
 #include <GLFW/glfw3.h>
 
 #include <spdlog/sinks/stdout_color_sinks.h>
 #include <spdlog/spdlog.h>
 #include <spirv_cross/spirv_reflect.hpp>
 #include <stb_image.h>
-#include <vma/vk_mem_alloc.h>
+#include <vk_mem_alloc.h>
 #include <vulkan/vulkan.hpp>
 #include <vulkan/vulkan_format_traits.hpp>
 #include <vulkan/vulkan_to_string.hpp>
 
+#ifdef _WIN32
 #include <Windows.h>
+#endif
 
 #ifndef _RELEASE
 #define NPGS_ENABLE_CONSOLE_LOGGER

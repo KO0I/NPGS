@@ -48,7 +48,7 @@
 #include <cwchar>
 #include <cwctype>
 
-#if _MSVC_LANG >= 201103L
+#if defined(_MSVC_LANG) && _MSVC_LANG >= 201103L || __cplusplus >= 201103L
 #include <ccomplex>
 #include <cfenv>
 #include <cinttypes>
@@ -116,11 +116,11 @@
 #include <unordered_set>
 #endif
 
-#if _MSVC_LANG >= 201402L
+#if defined(_MSVC_LANG) && _MSVC_LANG >= 201402L || __cplusplus >= 201402L
 #include <shared_mutex>
 #endif
 
-#if _MSVC_LANG >= 201703L
+#if defined(_MSVC_LANG) && _MSVC_LANG >= 201703L || __cplusplus >= 201703L
 #include <any>
 #include <charconv>
 #include <execution>
@@ -131,7 +131,7 @@
 #include <variant>
 #endif
 
-#if _MSVC_LANG >= 202002L
+#if defined(_MSVC_LANG) && _MSVC_LANG >= 202002L || __cplusplus >= 202002L
 #include <barrier>
 #include <bit>
 #include <compare>
@@ -148,7 +148,7 @@
 #include <version>
 #endif
 
-#if _MSVC_LANG > 202002L
+#if defined(_MSVC_LANG) && _MSVC_LANG > 202002L || __cplusplus > 202002L
 #if __cpp_impl_coroutine
 # include <coroutine>
 #endif
@@ -165,7 +165,7 @@
 #include <stdfloat>
 #endif
 
-#if _MSVC_LANG > 202302L
+#if defined(_MSVC_LANG) && _MSVC_LANG > 202302L || __cplusplus > 202302L
 #if __has_include(<text_encoding>)
 # include <text_encoding>
 #endif

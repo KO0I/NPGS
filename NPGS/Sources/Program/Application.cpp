@@ -6,8 +6,8 @@
 #include <deque>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/type_aligned.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <vulkan/vulkan_to_string.hpp>
 
 #include "Engine/Core/Base/Config/EngineConfig.h"
 #include "Engine/Core/Math/NumericConstants.h"
@@ -39,6 +39,11 @@
 #include <cmath> // for std::sqrt
 
 #include <glm/gtc/packing.hpp>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
 // 添加一个全局的截图请求标志位
 static bool g_bRequestScreenshot = false;
 static bool g_GeodesicMode = false; // 新增：测地线模式开关
@@ -767,7 +772,8 @@ FApplication::FApplication(const vk::Extent2D& WindowSize, const std::string& Wi
     m_is_beam_button_active(false),
     m_is_rkkv_button_active(false)
 {
-    if (!InitializeWindow())
+    _bInitialized = InitializeWindow();
+    if (!_bInitialized)
     {
         NpgsCoreError("Failed to create application.");
     }
@@ -923,7 +929,13 @@ void FApplication::Command(const std::string& command)
     }
 }
 void FApplication::ExecuteMainRender()
-{    // 初始化 UI 渲染器
+{
+    if (!_bInitialized)
+    {
+        return;
+    }
+
+    // 初始化 UI 渲染器
     _uiRenderer = std::make_unique<Grt::FVulkanUIRenderer>();
     // =========================================================================
     // [修改] UI 初始化逻辑
@@ -1522,11 +1534,14 @@ void FApplication::ExecuteMainRender()
     // Fences & Command Buffers
     std::vector<Grt::FVulkanFence> InFlightFences;
     std::vector<Grt::FVulkanSemaphore> Semaphores_ImageAvailable;
-    std::vector<Grt::FVulkanSemaphore> Semaphores_RenderFinished;
     for (std::size_t i = 0; i != Config::Graphics::kMaxFrameInFlight; ++i)
     {
         InFlightFences.emplace_back(vk::FenceCreateFlagBits::eSignaled);
         Semaphores_ImageAvailable.emplace_back(vk::SemaphoreCreateFlags());
+    }
+    std::vector<Grt::FVulkanSemaphore> Semaphores_RenderFinished;
+    for (std::uint32_t i = 0; i != _VulkanContext->GetSwapchainImageCount(); ++i)
+    {
         Semaphores_RenderFinished.emplace_back(vk::SemaphoreCreateFlags());
     }
 
@@ -1569,7 +1584,11 @@ void FApplication::ExecuteMainRender()
             glfwWaitEvents();
         }
 
-        InFlightFences[CurrentFrame].WaitAndReset();
+        if (vk::Result Result = InFlightFences[CurrentFrame].Wait(); Result != vk::Result::eSuccess)
+        {
+            NpgsCoreError("Failed to wait for in-flight fence: {}", vk::to_string(Result));
+            break;
+        }
 
         glfwPollEvents();
         // 开始 UI 帧
@@ -2365,8 +2384,18 @@ void FApplication::ExecuteMainRender()
 
             ShaderResourceManager->UpdateEntrieBuffer(CurrentFrame, "BlackHoleArgs", BlackHoleArgs);
 
-            _VulkanContext->SwapImage(*Semaphores_ImageAvailable[CurrentFrame]);
+            if (vk::Result Result = _VulkanContext->SwapImage(*Semaphores_ImageAvailable[CurrentFrame]);
+                Result != vk::Result::eSuccess)
+            {
+                NpgsCoreError("Failed to acquire a swapchain image for the current frame: {}", vk::to_string(Result));
+                break;
+            }
             std::uint32_t ImageIndex = _VulkanContext->GetCurrentImageIndex();
+            while (Semaphores_RenderFinished.size() <= ImageIndex)
+            {
+                Semaphores_RenderFinished.emplace_back(vk::SemaphoreCreateFlags());
+            }
+            auto& RenderFinishedSemaphore = Semaphores_RenderFinished[ImageIndex];
 
             // BlendAttachmentInfo.setImageView(_VulkanContext->GetSwapchainImageView(ImageIndex));
 
@@ -2413,6 +2442,8 @@ void FApplication::ExecuteMainRender()
             CurrentBuffer->beginRendering(PrepassRenderingInfo);
             CurrentBuffer->bindVertexBuffers(0, *QuadOnlyVertexBuffer.GetBuffer(), Offset);
             CurrentBuffer->bindPipeline(vk::PipelineBindPoint::eGraphics, PrepassPipeline);
+            CurrentBuffer->setViewport(0, 1, &PrepassViewport);
+            CurrentBuffer->setScissor(0, 1, &PrepassScissor);
             CurrentBuffer->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, PrepassPipelineLayout, 0, PrepassShader->GetDescriptorSets(CurrentFrame), {});
             CurrentBuffer->draw(6, 1, 0, 0);
             CurrentBuffer->endRendering();
@@ -2442,6 +2473,14 @@ void FApplication::ExecuteMainRender()
             CurrentBuffer->beginRendering(CompositeRenderingInfo);
             CurrentBuffer->bindVertexBuffers(0, *QuadOnlyVertexBuffer.GetBuffer(), Offset);
             CurrentBuffer->bindPipeline(vk::PipelineBindPoint::eGraphics, CompositePipeline);
+            vk::Viewport FullViewport(
+                0.0f, static_cast<float>(_WindowSize.height),
+                static_cast<float>(_WindowSize.width), -static_cast<float>(_WindowSize.height),
+                0.0f, 1.0f
+            );
+            vk::Rect2D FullScissor({ 0, 0 }, _WindowSize);
+            CurrentBuffer->setViewport(0, 1, &FullViewport);
+            CurrentBuffer->setScissor(0, 1, &FullScissor);
             // 注意：Composite Shader 的 Descriptor Set 包含了 Prepass 的结果
             CurrentBuffer->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, CompositePipelineLayout, 0, CompositeShader->GetDescriptorSets(CurrentFrame), {});
             CurrentBuffer->draw(6, 1, 0, 0);
@@ -2718,6 +2757,8 @@ void FApplication::ExecuteMainRender()
                 CurrentBuffer->beginRendering(sceneRenderingInfo);
                 CurrentBuffer->bindVertexBuffers(0, *QuadOnlyVertexBuffer.GetBuffer(), Offset);
                 CurrentBuffer->bindPipeline(vk::PipelineBindPoint::eGraphics, BlendPipeline);
+                CurrentBuffer->setViewport(0, 1, &FullViewport);
+                CurrentBuffer->setScissor(0, 1, &FullScissor);
                 CurrentBuffer->bindDescriptorSets(vk::PipelineBindPoint::eGraphics, BlendPipelineLayout, 0, BlendShader->GetDescriptorSets(CurrentFrame), {});
                 CurrentBuffer->draw(6, 1, 0, 0);
                 CurrentBuffer->endRendering();
@@ -2778,9 +2819,11 @@ void FApplication::ExecuteMainRender()
                         *ping->GetImage(), SubresourceRange
                     );
                     vk::ImageMemoryBarrier2 pongToDstBarrier(
-                        vk::PipelineStageFlagBits2::eTransfer, vk::AccessFlagBits2::eTransferRead, // Pong could have been a src before
+                        (i == 1) ? vk::PipelineStageFlagBits2::eTopOfPipe : vk::PipelineStageFlagBits2::eTransfer,
+                        (i == 1) ? vk::AccessFlagBits2::eNone : vk::AccessFlagBits2::eTransferRead,
                         vk::PipelineStageFlagBits2::eTransfer, vk::AccessFlagBits2::eTransferWrite,
-                        vk::ImageLayout::eTransferSrcOptimal, vk::ImageLayout::eTransferDstOptimal,
+                        (i == 1) ? vk::ImageLayout::eUndefined : vk::ImageLayout::eTransferSrcOptimal,
+                        vk::ImageLayout::eTransferDstOptimal,
                         vk::QueueFamilyIgnored, vk::QueueFamilyIgnored,
                         *pong->GetImage(), SubresourceRange
                     );
@@ -2946,10 +2989,27 @@ void FApplication::ExecuteMainRender()
 
             CurrentBuffer.End();
 
-            _VulkanContext->SubmitCommandBufferToGraphics(
+            if (vk::Result Result = InFlightFences[CurrentFrame].Reset(); Result != vk::Result::eSuccess)
+            {
+                NpgsCoreError("Failed to reset in-flight fence: {}", vk::to_string(Result));
+                break;
+            }
+
+            if (vk::Result Result = _VulkanContext->SubmitCommandBufferToGraphics(
                 *CurrentBuffer, *Semaphores_ImageAvailable[CurrentFrame],
-                *Semaphores_RenderFinished[CurrentFrame], *InFlightFences[CurrentFrame]);
-            _VulkanContext->PresentImage(*Semaphores_RenderFinished[CurrentFrame]);
+                *RenderFinishedSemaphore, *InFlightFences[CurrentFrame]);
+                Result != vk::Result::eSuccess)
+            {
+                NpgsCoreError("Failed to submit the current frame: {}", vk::to_string(Result));
+                break;
+            }
+
+            if (vk::Result Result = _VulkanContext->PresentImage(*RenderFinishedSemaphore);
+                Result != vk::Result::eSuccess)
+            {
+                NpgsCoreError("Failed to present the current frame: {}", vk::to_string(Result));
+                break;
+            }
         }
         CurrentFrame = (CurrentFrame + 1) % Config::Graphics::kMaxFrameInFlight;
 
@@ -2997,14 +3057,27 @@ void FApplication::Terminate()
         _uiRenderer->Shutdown();
         _uiRenderer.reset();
     }
-    _VulkanContext->WaitIdle();
-    glfwDestroyWindow(_Window);
+    if (_bInitialized)
+    {
+        _VulkanContext->WaitIdle();
+    }
+    if (_Window)
+    {
+        glfwDestroyWindow(_Window);
+        _Window = nullptr;
+    }
     glfwTerminate();
+    _bInitialized = false;
 }
 
 
 bool FApplication::InitializeWindow()
 {
+    glfwSetErrorCallback([](int ErrorCode, const char* Description)
+    {
+        NpgsCoreError("GLFW error {}: {}", ErrorCode, Description ? Description : "unknown error");
+    });
+
     if (glfwInit() == GLFW_FALSE)
     {
         NpgsCoreError("Failed to initialize GLFW.");
@@ -3076,6 +3149,9 @@ bool FApplication::InitializeWindow()
     if (_VulkanContext->CreateDevice(0) != vk::Result::eSuccess ||
         _VulkanContext->CreateSwapchain(_WindowSize, _bEnableVSync) != vk::Result::eSuccess)
     {
+        glfwDestroyWindow(_Window);
+        _Window = nullptr;
+        glfwTerminate();
         return false;
     }
 
@@ -3711,7 +3787,6 @@ static float g_TotalOdometer = 0.0f;
 
 void FApplication::RenderDebugUI()
 {
-    double M_PI = 3.14159265358979323846;
     // ==========================================
 // [新增] Kerr-Schild 到 Penrose 图的严格映射工具
 // ==========================================
